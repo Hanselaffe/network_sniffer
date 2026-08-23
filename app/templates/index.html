@@ -1,25 +1,32 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Network Sniffer</title>
+    <title>Bounded Network Sniffer</title>
     <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}">
 </head>
 <body>
     <div class="container">
-        <h1>Network Sniffer</h1>
-        <form method="post" action="/sniff">
-            <div>
-                <label for="interface">Network Interface:</label>
-                <input type="text" id="interface" name="interface" placeholder="e.g., eth0">
-            </div>
-            <div>
-                <label for="packet_count">Number of Packets to Capture:</label>
-                <input type="number" id="packet_count" name="packet_count" value="10">
-            </div>
-            <button type="submit">Start Sniffing</button>
+        <h1>Bounded Network Sniffer</h1>
+        <p>This local tool captures a bounded number of IP packets and displays metadata only. It does not persist raw packet payloads.</p>
+        <form method="post" action="{{ url_for('main.sniff') }}">
+            <label>Interface
+                <input type="text" name="interface" maxlength="128" required>
+            </label>
+            <label>Packet count (1-200)
+                <input type="number" name="packet_count" min="1" max="200" value="50" required>
+            </label>
+            <label>Timeout seconds (1-60)
+                <input type="number" name="timeout" min="1" max="60" value="15" required>
+            </label>
+            <label>
+                <input type="checkbox" name="authorized" value="yes" required>
+                I am authorized to capture traffic on this interface/network.
+            </label>
+            <button type="submit">Start bounded capture</button>
         </form>
+        {% if error %}<p role="alert">{{ error }}</p>{% endif %}
     </div>
 </body>
 </html>

@@ -1,20 +1,31 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Sniffing Results</title>
+    <title>Capture Results</title>
     <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}">
 </head>
 <body>
     <div class="container">
-        <h1>Sniffing Results</h1>
-        <ul>
-            {% for result in results %}
-            <li>{{ result }}</li>
+        <h1>Capture Results</h1>
+        <p>{{ results|length }} packet metadata records captured. Raw payloads are not displayed or persisted by the application.</p>
+        <table>
+            <thead>
+                <tr><th>Protocol</th><th>Source IP</th><th>Destination IP</th><th>Length</th></tr>
+            </thead>
+            <tbody>
+            {% for item in results %}
+                <tr>
+                    <td>{{ item.protocol }}</td>
+                    <td>{{ item.source_ip or 'n/a' }}</td>
+                    <td>{{ item.destination_ip or 'n/a' }}</td>
+                    <td>{{ item.length_bytes if item.length_bytes is not none else 'n/a' }}</td>
+                </tr>
             {% endfor %}
-        </ul>
-        <a href="{{ url_for('main.index') }}">Back to Home</a>
+            </tbody>
+        </table>
+        <p><a href="{{ url_for('main.index') }}">New capture</a></p>
     </div>
 </body>
 </html>
