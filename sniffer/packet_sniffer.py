@@ -6,12 +6,27 @@ import re
 from collections.abc import Callable
 
 import pyshark
+from pyshark.capture.capture import TSharkCrashException
+from pyshark.capture.live_capture import UnknownInterfaceException
+from pyshark.tshark.tshark import TSharkNotFoundException, TSharkVersionException
 
 from .packet_analyzer import PacketMetadata, analyze_packet
 
 _MAX_PACKETS = 200
 _MAX_TIMEOUT_SECONDS = 60
 _INTERFACE_PATTERN = re.compile(r"^[^\x00-\x1f\x7f]{1,128}$")
+
+_CAPTURE_BACKEND_EXCEPTIONS = (
+    TSharkNotFoundException,
+    TSharkVersionException,
+    TSharkCrashException,
+    UnknownInterfaceException,
+    OSError,
+)
+
+
+class CaptureError(RuntimeError):
+    """Normalized capture-backend failure safe to expose at the app boundary."""
 
 
 def validate_capture_request(interface: str, packet_count: int, timeout: int) -> tuple[str, int, int]:
@@ -28,20 +43,27 @@ def validate_capture_request(interface: str, packet_count: int, timeout: int) ->
 def capture_packets(interface: str, packet_count: int, *, timeout: int = 15) -> list[PacketMetadata]:
     """Capture a bounded number of IP packets and return metadata only."""
     normalized_interface, packet_count, timeout = validate_capture_request(interface, packet_count, timeout)
-    capture = pyshark.LiveCapture(
-        interface=normalized_interface,
-        display_filter="ip or ipv6",
-        use_json=True,
-        include_raw=False,
-    )
+    capture = None
     try:
+        capture = pyshark.LiveCapture(
+            interface=normalized_interface,
+            display_filter="ip or ipv6",
+            use_json=True,
+            include_raw=False,
+        )
         capture.sniff(packet_count=packet_count, timeout=timeout)
         return [analyze_packet(packet) for packet in capture]
+    except _CAPTURE_BACKEND_EXCEPTIONS as exc:
+        raise CaptureError(
+            "TShark/Wireshark capture backend is unavailable, incompatible, "
+            "or the selected interface cannot be opened."
+        ) from exc
     finally:
-        try:
-            capture.close()
-        except Exception:
-            pass
+        if capture is not None:
+            try:
+                capture.close()
+            except Exception:
+                pass
 
 
 def start_sniffing(
