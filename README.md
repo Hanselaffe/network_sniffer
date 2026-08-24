@@ -1,50 +1,52 @@
-# Network Sniffer
+# network_sniffer — Bounded Metadata Capture
 
-A basic network sniffer that captures and analyzes network packets.
+This repository contains a small local Flask/PyShark network diagnostic tool. The 2026 maintenance refresh keeps the defensive capture use case while putting hard limits around it.
 
-## Features
+## Safety and privacy boundaries
 
-- Capture network packets on a specified interface.
-- Analyze packets and display protocol, source IP, and destination IP.
-- Web interface to start packet capture and view results.
+- the web UI binds only to `127.0.0.1` and Flask debug mode is disabled;
+- a capture requires an explicit authorization confirmation;
+- packet count is limited to `1..200`;
+- capture timeout is limited to `1..60` seconds;
+- capture is filtered to IPv4/IPv6 traffic;
+- the application returns only protocol, source IP, destination IP and packet length;
+- raw payload data is not returned or persisted by the application;
+- no PCAP files are written;
+- packet objects are converted to minimized metadata before being returned to the web layer.
 
-## Prerequisites
+Use this only on interfaces and networks you own or are explicitly authorized to monitor.
 
-- Python 3
-- Pip
-- Virtual Environment (optional but recommended)
-- tshark 
+## Requirements
 
-## Installation
+- Python 3.10+
+- TShark/Wireshark installed and available to PyShark
+- OS capture permissions appropriate for the selected interface
 
-1. Clone the repository:
-   ```sh
-   git clone <repository-url>
-   cd network_sniffer
+```bash
+python -m pip install -r requirements.txt
+```
 
-2. Create and activate a virtual environment (optional but recommended):
-    ```sh
-    virtualenv venv
-    source venv/bin/activate
+The Python dependencies are:
 
-3. Install the dependencies:
-    ```sh
-    pip install -r requirements.txt
+- Flask 3.1.3
+- PyShark 0.6
 
+## Run
 
-## Usage
+```bash
+python run.py
+```
 
-1. Start the Flask app:
-    ```sh
-    python run.py
+Open `http://127.0.0.1:5000/`.
 
-2. Open your web browser and navigate to http://127.0.0.1:5000/.
+## Tests
 
-3. Enter the network interface and number of packets to capture, then start sniffing.
+```bash
+python -m unittest discover -s tests -v
+```
 
-## Contributing
-Contributions are welcome! Please create an issue before making changes and open a pull request for your changes.
+The capture tests mock `pyshark.LiveCapture`; running the unit suite does not start a real packet capture.
 
+## Compatibility
 
-
-
+The historical misspelled module `sniffer/paket_analyzer.py` remains as a compatibility import. New code should use `sniffer/packet_analyzer.py`.
