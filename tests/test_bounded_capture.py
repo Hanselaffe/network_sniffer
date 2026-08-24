@@ -4,9 +4,11 @@ import unittest
 from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
+from pyshark.tshark.tshark import TSharkNotFoundException
+
 from app import create_app
 from sniffer.packet_analyzer import PacketMetadata, analyze_packet
-from sniffer.packet_sniffer import capture_packets, validate_capture_request
+from sniffer.packet_sniffer import CaptureError, capture_packets, validate_capture_request
 
 
 class PacketAnalyzerTests(unittest.TestCase):
@@ -56,6 +58,20 @@ class CaptureTests(unittest.TestCase):
         kwargs = live_capture.call_args.kwargs
         self.assertFalse(kwargs["include_raw"])
         self.assertEqual(kwargs["display_filter"], "ip or ipv6")
+        self.assertNotIn("output_file", kwargs)
+
+    @patch("sniffer.packet_sniffer.pyshark.LiveCapture")
+    def test_missing_tshark_is_normalized_without_backend_details(self, live_capture) -> None:
+        live_capture.side_effect = TSharkNotFoundException(
+            "TShark not found. Searched these paths: C:/sensitive/example"
+        )
+
+        with self.assertRaises(CaptureError) as raised:
+            capture_packets("eth0", 1, timeout=5)
+
+        message = str(raised.exception)
+        self.assertIn("TShark/Wireshark capture backend", message)
+        self.assertNotIn("C:/sensitive/example", message)
 
 
 class FlaskTests(unittest.TestCase):
@@ -75,6 +91,23 @@ class FlaskTests(unittest.TestCase):
         response = self.client.get("/")
         self.assertEqual(response.headers["Cache-Control"], "no-store")
         self.assertEqual(response.headers["X-Content-Type-Options"], "nosniff")
+
+    @patch("app.routes.capture_packets")
+    def test_capture_backend_error_is_returned_without_raw_backend_details(self, capture_packets_mock) -> None:
+        capture_packets_mock.side_effect = CaptureError(
+            "TShark/Wireshark capture backend is unavailable, incompatible, or the selected interface cannot be opened."
+        )
+        response = self.client.post(
+            "/sniff",
+            data={
+                "authorized": "yes",
+                "interface": "eth0",
+                "packet_count": "1",
+                "timeout": "5",
+            },
+        )
+        self.assertEqual(response.status_code, 400)
+        self.assertIn(b"TShark/Wireshark capture backend", response.data)
 
 
 if __name__ == "__main__":
